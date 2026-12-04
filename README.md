@@ -35,7 +35,9 @@ WiFi. Without WiFi configured, WiFi stays off.
 
 A 3D-printed enclosure (OpenSCAD, measurements and print notes in the header) is in
 [`hardware/enclosure.scad`](hardware/enclosure.scad). Open *Window → Customizer* in OpenSCAD to
-lift the lid, hide components or cut the model open.
+lift the lid, hide components or cut the model open. It prints in resin (JLC3DP 9600) or FDM. The
+lid locates on a plain lip and is held by an SMA panel nut on the antenna connector and one M2 x 8
+screw through the left wall into a nut glued in the lid.
 
 | | |
 |---|---|

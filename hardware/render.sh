@@ -6,8 +6,13 @@ cd "$(dirname "$0")/.."
 SCAD=hardware/enclosure.scad
 
 mkdir -p hardware/stl
+rm -f hardware/stl/lid_tol_*.stl
 for part in box lid test; do
   openscad --backend=manifold -D "part=\"$part\"" -o "hardware/stl/$part.stl" "$SCAD"
+done
+# Lid sweep for the one box: the box does not depend on lid_tol
+for t in 0.15 0.20 0.25; do
+  openscad --backend=manifold -D 'part="lid"' -D "lid_tol=$t" -o "hardware/stl/lid_tol_$t.stl" "$SCAD"
 done
 
 img() {

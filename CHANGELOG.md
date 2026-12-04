@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Enclosure: dimensions measured with a caliper. The lid no longer snaps on: its lip only
+  locates it, one nylon M2 screw holds the front-left corner and the antenna clamps the SMA
+  corner. Designed for resin from a print service, FDM still works. Not printed yet.
+
 ## [2.1] - 2026-11-19
 
 Tested on the barrier.
