@@ -5,11 +5,14 @@
 // on top.
 // Part of github.com/nicorini/esp8266-gate-opener. All dimensions in mm.
 //
-// Print: resin recommended (JLC3DP 9600 white, no finish), FDM still works (PETG
-// or ASA, 0.2 mm layers, 3 perimeters, 20-30 % infill, no supports). Nothing in
-// the closure flexes, so both processes behave the same. The box prints open side
-// up; part = "lid" is already flipped for printing. In resin, ask for supports on
-// the inside faces only.
+// Print: FDM recommended (PETG or ASA, 0.2 mm layers, 3 perimeters, 20-30 %
+// infill, no supports): every overhang is 45 degrees or less, except the bridge
+// over the micro-USB and the small M2 holes. The edges on the bed are chamfered,
+// the inner corners rounded, against warping. Resin also works (JLC3DP 9600 white,
+// no finish; set btn_pillar_hollow = true, ask for supports on the inside faces
+// only), but costs more. Nothing in the closure flexes, so both processes behave
+// the same. The box prints open side up; part = "lid" is already flipped for
+// printing.
 // STL files and the README images: sh hardware/render.sh. It also exports a lid
 // sweep (lid_tol_0.15/0.20/0.25.stl) for the one box: order the three lids with
 // the box and keep the one that drops in with the least play.
@@ -64,8 +67,8 @@
 //     is brittle round the hole.
 //     To open: antenna, screw, then lift the lid at the pry slot.
 //   - Wiring: see README.md. 10 cm jumpers fit best; bundle longer ones.
-//   - Optional: stick-on rubber feet under the box. The button pillar is hollow
-//     and open underneath (btn_pillar_hollow): that hole is meant to be there.
+//   - Optional: stick-on rubber feet under the box. With btn_pillar_hollow (resin)
+//     the button pillar is open underneath: that hole is meant to be there.
 
 // Open Window > Customizer in OpenSCAD to change these with menus, boxes and sliders.
 /* [View] */
@@ -89,11 +92,15 @@ show_hardware = true;  // M2 screw and nut, SMA washer and panel nut (with the l
 /* [Shell] */
 wall = 2.0;           // 4 lines with a 0.4 mm nozzle; floor too
 r_out = 3;            // outer corner radius
+r_in = r_out - wall;  // inner corner radius: even wall at the corners
+bed_ch = 0.8;         // 45-degree chamfer on the edges that print on the bed
 lid_t = 2.0;          // lid plate
 lip_h = 3;            // lid lip that goes into the box
 lip_t = 1.6;
 test_h = 10;          // part = "test": ring height (JLC3DP minimum: 5 resin, 10 FDM)
-btn_pillar_hollow = true;
+// Resin only: hollow button pillar, open underneath, so resin drains. FDM: leave it
+// off, the slicer's infill keeps the solid pillar light and the floor stays closed.
+btn_pillar_hollow = false;
 // Lid lip to wall gap per side. Only the lid lip follows it: the box is laid out
 // for lay_tol, the largest value of the sweep, so lids at 0.15/0.20/0.25 fit the
 // same box. 0.20 is JLC3DP's minimum clearance for assembled resin parts.
@@ -129,6 +136,7 @@ sma_d = 6.7;          // lid hole: 0.35 over the thread, so the square flange be
 cc_sma_dz = 1.33;     // MEASURE: SMA axis from the PCB face with the header pins
                       //   (the centre pin is soldered on the component face)
 cc_peg_d = 2.4;       // for 3 mm holes
+cc_peg_cut = 1.3;     // peg underside below its axis: 0.3 inside the 3.2 hole
 
 /* [Button: 12x12 tactile switch + round cap] */
 btn_w = 12;           // MEASURE: switch body, square
@@ -272,6 +280,8 @@ echo(str("SMA: lid stack ", sma_pad + lid_t, " mm under a ", sma_gap,
          " mm gap (pad ", sma_pad, " mm)"));
 assert(!sma_panel_nut || sma_left >= sma_mate_min, "SMA thread too short for the antenna: check sma_l, sma_body_l and the panel nut");
 assert(lid_tol <= lay_tol, "lid_tol above lay_tol: the lip would hit the CC1101, button and OLED frame");
+assert(r_in - lay_tol - lip_chamfer > 0, "Lid lip corner radius not positive: raise r_out or lower wall");
+assert(bed_ch < lid_t && bed_ch < r_out, "bed_ch too large for the lid plate or the corner radius");
 assert(tab_gap > 0 && tab_gap <= lid_tol, "tab_gap must be positive and no larger than lid_tol");
 // screw and tab
 assert(m2_ligament >= 1.5, "Too little wall above the M2 hole: raise m2_rim");
@@ -307,7 +317,13 @@ assert(btn_seat + btn_body_h <= in_h - 1, "Button body hits the lid: check btn_t
 module rbox(x, y, z, r) {
   hull() for (i = [r, x-r], j = [r, y-r]) translate([i, j, 0]) cylinder(r = r, h = z);
 }
-module inside() { translate([wall, wall, floor_t]) children(); }
+// Rounded box whose bottom edge has a 45-degree chamfer c (the bed edge): a
+// chamfer, not a fillet, which would hang almost flat over the bed.
+module rbox_ch(x, y, z, r, c) hull() {
+  translate([c, c, 0]) rbox(x - 2*c, y - 2*c, 0.01, r - c);
+  translate([0, 0, c]) rbox(x, y, z - c, r);
+}
+module inside(){ translate([wall, wall, floor_t]) children(); }
 
 module rrect_x(w, h, len, r = 1.5) {
   hull() for (j = [-w/2+r, w/2-r], k = [-h/2+r, h/2-r])
@@ -315,6 +331,23 @@ module rrect_x(w, h, len, r = 1.5) {
 }
 
 module peg(d) cylinder(d1 = d, d2 = d - 0.5, h = peg_h);
+
+// Teardrop, point along -x, cut flat `cut` below the centre.
+module tear2d(r, cut) hull() {
+  circle(r = r);
+  w = r*sqrt(2) - cut;
+  translate([-cut, -w]) square([0.01, 2*w]);
+}
+// Horizontal CC1101 peg, pointing -x from the boss face: teardrop sides and an
+// underside that rises 45 degrees away from the face, so no layer hangs in air.
+// The top keeps the round, tapered profile the hanging module rests on.
+module cc_peg() intersection() {
+  hull() {
+    rotate([0, -90, 0]) linear_extrude(0.01) tear2d(cc_peg_d/2, cc_peg_cut);
+    translate([-peg_h, 0, 0]) rotate([0, -90, 0]) linear_extrude(0.01) tear2d(cc_peg_d/2 - 0.25, cc_peg_cut);
+  }
+  translate([0, 0, -cc_peg_cut]) rotate([0, 45, 0]) translate([-10, -5, 0]) cube([20, 10, 10]);
+}
 
 // Corner pocket for the NodeMCU: an L-shaped rim around a 5x5 seat.
 // Posts closer than 2 mm to a wall are merged into it.
@@ -336,21 +369,21 @@ module corner_post(x, y, dx, dy) {
 }
 
 // Wall boss for one CC1101 hole: 4.5 mm square face, 45-degree underside so it
-// prints without supports, horizontal peg into the hole.
+// prints without supports, horizontal self-supporting peg (cc_peg) into the hole.
 module cc_boss(y) {
   d = cc_standoff;  s = 4.5;
   hull() {
     translate([in_x - d, y - s/2, cc_hz - s/2]) cube([d + 0.5, s, s]);
     translate([in_x - 0.01, y - s/2, cc_hz - s/2 - d]) cube([0.51, s, 0.01]);
   }
-  translate([in_x - d, y, cc_hz]) rotate([0, -90, 0]) peg(cc_peg_d);
+  translate([in_x - d, y, cc_hz]) cc_peg();
 }
 
 // ---------- box ----------
 module box_solid() {
   difference() {
-    rbox(ox, oy, oz, r_out);
-    translate([wall, wall, floor_t]) cube([in_x, in_y, in_h + 1]);
+    rbox_ch(ox, oy, oz, r_out, bed_ch);
+    translate([wall, wall, floor_t]) rbox(in_x, in_y, in_h + 1, r_in);
     // micro-USB
     inside() translate([in_x - 1, mcu_y0 + mcu_w/2, lift + pcb_t + usb_dz])
       rrect_x(usb_w, usb_h, wall + 2);
@@ -369,7 +402,8 @@ module box_solid() {
 }
 
 // Button pillar shape, inset by i. Hollow (btn_pillar_hollow): a 1.5 mm shell
-// open through the floor, so resin drains and costs less; the top stays solid.
+// open through the floor, so resin drains and costs less; the top stays solid
+// and the hollow ends in a 45-degree roof, so FDM needs no support inside.
 module pillar(i, h) hull() {
   translate([-btn_post/2 + i, -btn_post/2 + i, 0]) cube([btn_post - 2*i, btn_post - 2*i, h]);
   translate([-(btn_post + 6)/2 + i, -(btn_post + 6)/2 + i, 0]) cube([btn_post + 6 - 2*i, btn_post + 6 - 2*i, 0.01]);
@@ -377,7 +411,13 @@ module pillar(i, h) hull() {
 module box() {
   difference() {
     box_solid();
-    if (btn_pillar_hollow) inside() translate([btn_x, btn_y, -floor_t - 1]) pillar(1.5, btn_seat - 2 + floor_t + 1);
+    // hollow ends in a 45-degree pyramid roof, not a flat bridge, 2 mm under the top
+    if (btn_pillar_hollow) inside() translate([btn_x, btn_y, -floor_t - 1]) hull() {
+      roof = btn_post/2 - 1.5;
+      h = btn_seat - 2 + floor_t + 1 - roof;
+      pillar(1.5, h);
+      translate([-0.01, -0.01, h + roof - 0.02]) cube([0.02, 0.02, 0.02]);
+    }
   }
 }
 
@@ -387,12 +427,14 @@ module lid() {
   lip_x = in_x - 2*lid_tol;  lip_y = in_y - 2*lid_tol;
   difference() {
     union() {
-      translate([0, 0, oz]) rbox(ox, oy, lid_t, r_out);
-      // lip: locates the lid only, lead-in chamfer on its outer bottom edge
+      // plate, outer face down on the bed: same chamfer as the box bottom
+      translate([0, 0, oz + lid_t]) mirror([0, 0, 1]) rbox_ch(ox, oy, lid_t, r_out, bed_ch);
+      // lip: locates the lid only, lead-in chamfer on its outer bottom edge,
+      // corners rounded to follow the box's r_in at lid_tol
       translate([wall + lid_tol, wall + lid_tol, oz - lip_h]) difference() {
         hull() {
-          translate([lip_chamfer, lip_chamfer, 0]) cube([lip_x - 2*lip_chamfer, lip_y - 2*lip_chamfer, lip_h]);
-          translate([0, 0, lip_chamfer]) cube([lip_x, lip_y, lip_h - lip_chamfer]);
+          translate([lip_chamfer, lip_chamfer, 0]) rbox(lip_x - 2*lip_chamfer, lip_y - 2*lip_chamfer, lip_h, r_in - lid_tol - lip_chamfer);
+          translate([0, 0, lip_chamfer]) rbox(lip_x, lip_y, lip_h - lip_chamfer, r_in - lid_tol);
         }
         translate([lip_t, lip_t, -1]) cube([lip_x - 2*lip_t, lip_y - 2*lip_t, lip_h + 2]);
       }
@@ -546,7 +588,7 @@ else if (part == "test") {
       box();
       translate([-1, -1, oz - test_h]) cube([ox + 2, oy + 2, test_h + 1]);
     }
-    translate([wall, wall, 0]) cube([in_x, in_y, oz + 1]);
+    translate([wall, wall, 0]) rbox(in_x, in_y, oz + 1, r_in);
   }
   translate([ox + 5, 0, 0]) lid_print();
 }
