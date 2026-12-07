@@ -1,13 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [2.2] - 2026-12-07
+
+Enclosure only, firmware unchanged from 2.1 (it still reports 2.1). STL files attached to the
+release; measure your parts and check every value marked MEASURE before printing.
 
 - Enclosure: dimensions measured with a caliper. The lid no longer snaps on: its lip only
   locates it, one nylon M2 screw holds the front-left corner and the antenna clamps the SMA
-  corner. Designed for resin from a print service, FDM still works. Not printed yet.
-- Enclosure: tuned for FDM, now the recommended process. The CC1101 wall pegs and the button
-  pillar print without supports, the bed edges are chamfered and the inner corners rounded. The
-  button pillar is solid by default (`btn_pillar_hollow` for resin).
+  corner.
+- Enclosure: designed for FDM without supports (PETG or ASA); resin still works. The CC1101
+  wall pegs and the button pillar are self-supporting, the bed edges are chamfered and the inner
+  corners rounded. The button pillar is solid by default (`btn_pillar_hollow` for resin).
 
 ## [2.1] - 2026-11-19
 

@@ -5,7 +5,8 @@ replays the code of the barrier's original fixed-code remote for as long as the 
 Optionally it is also a HomeKit switch, so the gate opens from the Home app, Siri and a HomePod,
 and it has a small OLED display for status pages.
 
-A personal project, shared as a reference for anyone building something similar.
+A finished personal project, shared as a reference for anyone building something similar. It is
+not developed further.
 
 ## How it works
 
@@ -38,7 +39,9 @@ A 3D-printed enclosure (OpenSCAD, measurements and print notes in the header) is
 lift the lid, hide components or cut the model open. It prints in FDM (PETG or ASA) without
 supports, or in resin (JLC3DP 9600). The lid locates on a plain lip and is held by the antenna,
 whose coupling nut clamps it on the SMA connector, and one M2 x 8 screw through the left wall into
-a nut glued in the lid.
+a nut glued in the lid. Parts vary between clones: measure yours and check every value marked
+`MEASURE` before printing. The STL files are attached to the
+[releases](https://github.com/nicorini/esp8266-gate-opener/releases).
 
 | | |
 |---|---|
